@@ -1,0 +1,22 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		/* Begin PBXGroup section */
+		ScreenshotLibraryGroup = {
+			isa = PBXGroup;
+			children = (
+				ScreenshotLibraryApp.swift,
+				ContentView.swift,
+				Info.plist,
+			);
+			path = ScreenshotLibrary;
+			sourceTree = "<group>";
+		};
+		/* End PBXGroup section */
+	};
+	rootObject = /* Root object */;
+}

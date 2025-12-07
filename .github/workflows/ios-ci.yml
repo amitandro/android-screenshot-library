@@ -1,0 +1,49 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [ master, develop ]
+    paths:
+      - 'ios/**'
+  pull_request:
+    branches: [ master, develop ]
+    paths:
+      - 'ios/**'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+        
+    - name: Install CocoaPods
+      run: |
+        cd ios
+        pod install
+        
+    - name: Build
+      run: |
+        cd ios
+        xcodebuild -workspace ScreenshotLibrary.xcworkspace \
+                   -scheme ScreenshotLibrary \
+                   -sdk iphonesimulator \
+                   -destination 'platform=iOS Simulator,name=iPhone 15,OS=latest' \
+                   clean build \
+                   CODE_SIGNING_ALLOWED=NO
+                   
+    - name: Run tests
+      run: |
+        cd ios
+        xcodebuild test \
+                   -workspace ScreenshotLibrary.xcworkspace \
+                   -scheme ScreenshotLibrary \
+                   -sdk iphonesimulator \
+                   -destination 'platform=iOS Simulator,name=iPhone 15,OS=latest' \
+                   CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,70 @@
+# General
+.DS_Store
+.idea/
+*.swp
+*.swo
+*~
+.vscode/
+
+# Android
+android/.gradle/
+android/local.properties
+android/.idea/
+android/build/
+android/captures/
+android/*.iml
+android/*.apk
+android/*.ap_
+android/*.aab
+android/app/build/
+
+# iOS
+ios/*.xcworkspace
+ios/*.xcuserdata
+ios/Pods/
+ios/.cocoapods/
+ios/DerivedData/
+ios/*.moved-aside
+ios/*.pbxuser
+ios/*.mode1v3
+ios/*.mode2v3
+ios/*.perspectivev3
+ios/xcuserdata/
+ios/*.hmap
+ios/*.ipa
+ios/*~.nib
+ios/*.xccheckout
+
+# Spring Boot
+backend/target/
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+backend/*.log
+backend/.classpath
+backend/.project
+backend/.settings/
+backend/screenshots/
+
+# Compiled files
+*.class
+*.dex
+*.o
+*.so
+
+# Package Files
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+tmp/
+temp/

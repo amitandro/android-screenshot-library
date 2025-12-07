@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/screenshotdb
+      - SPRING_DATASOURCE_USERNAME=screenshot_user
+      - SPRING_DATASOURCE_PASSWORD=screenshot_pass
+    volumes:
+      - screenshot-data:/app/screenshots
+    depends_on:
+      - db
+    networks:
+      - screenshot-network
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=screenshotdb
+      - POSTGRES_USER=screenshot_user
+      - POSTGRES_PASSWORD=screenshot_pass
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - screenshot-network
+    restart: unless-stopped
+
+  # Optional: PgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@screenshot.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    ports:
+      - "5050:80"
+    networks:
+      - screenshot-network
+    restart: unless-stopped
+
+volumes:
+  screenshot-data:
+  postgres-data:
+
+networks:
+  screenshot-network:
+    driver: bridge

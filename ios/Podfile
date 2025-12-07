@@ -1,0 +1,20 @@
+# Uncomment the next line to define a global platform for your project
+platform :ios, '15.0'
+
+target 'ScreenshotLibrary' do
+  # Comment the next line if you don't want to use dynamic frameworks
+  use_frameworks!
+
+  # Pods for ScreenshotLibrary
+  pod 'Alamofire', '~> 5.8'
+
+  target 'ScreenshotLibraryTests' do
+    inherit! :search_paths
+    # Pods for testing
+  end
+
+  target 'ScreenshotLibraryUITests' do
+    # Pods for testing
+  end
+
+end

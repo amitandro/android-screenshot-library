@@ -3,7 +3,7 @@ package com.app.mobile.di
 import android.content.Context
 import com.app.mobile.BuildConfig
 import com.app.mobile.data.api.ApiService
-import com.app.mobile.data.repository.AuthRepository
+import com.app.mobile.data.repository.dataStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,6 +19,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
+/**
+ * Hilt module for providing application-wide dependencies
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
@@ -77,6 +80,3 @@ object AppModule {
         return retrofit.create(ApiService::class.java)
     }
 }
-
-// Extension to access dataStore in module
-private val Context.dataStore get() = com.app.mobile.data.repository.dataStore

@@ -11,11 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.app.mobile.data.model.Task
-import com.app.mobile.data.model.TaskPriority
-import com.app.mobile.data.model.TaskStatus
+import com.app.mobile.domain.model.Task
+import com.app.mobile.domain.model.TaskPriority
+import com.app.mobile.domain.model.TaskStatus
 import com.app.mobile.ui.theme.*
 
+/**
+ * Task Card Component - Reusable UI component for displaying a task
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskCard(
@@ -56,7 +59,7 @@ fun TaskCard(
                 Box {
                     AssistChip(
                         onClick = { showStatusMenu = true },
-                        label = { Text(task.status.name.replace("_", " ")) },
+                        label = { Text(task.status.displayName()) },
                         colors = AssistChipDefaults.assistChipColors(
                             containerColor = getStatusColor(task.status).copy(alpha = 0.1f),
                             labelColor = getStatusColor(task.status)
@@ -68,19 +71,14 @@ fun TaskCard(
                     ) {
                         TaskStatus.values().forEach { status ->
                             DropdownMenuItem(
-                                text = { Text(status.name.replace("_", " ")) },
+                                text = { Text(status.displayName()) },
                                 onClick = {
                                     showStatusMenu = false
                                     onStatusChange(status)
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = when (status) {
-                                            TaskStatus.PENDING -> Icons.Default.HourglassEmpty
-                                            TaskStatus.IN_PROGRESS -> Icons.Default.PlayCircle
-                                            TaskStatus.COMPLETED -> Icons.Default.CheckCircle
-                                            TaskStatus.CANCELLED -> Icons.Default.Cancel
-                                        },
+                                        imageVector = getStatusIcon(status),
                                         contentDescription = null,
                                         tint = getStatusColor(status)
                                     )
@@ -91,6 +89,7 @@ fun TaskCard(
                 }
             }
 
+            // Description
             if (!task.description.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -102,6 +101,7 @@ fun TaskCard(
                 )
             }
 
+            // Due Date
             if (task.dueDate != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -127,21 +127,12 @@ fun TaskCard(
 
 @Composable
 fun PriorityIndicator(priority: TaskPriority) {
-    val color = when (priority) {
-        TaskPriority.LOW -> PriorityLow
-        TaskPriority.MEDIUM -> PriorityMedium
-        TaskPriority.HIGH -> PriorityHigh
-        TaskPriority.URGENT -> PriorityUrgent
-    }
+    val color = getPriorityColor(priority)
+    val icon = getPriorityIcon(priority)
 
     Icon(
-        imageVector = when (priority) {
-            TaskPriority.LOW -> Icons.Default.KeyboardArrowDown
-            TaskPriority.MEDIUM -> Icons.Default.Remove
-            TaskPriority.HIGH -> Icons.Default.KeyboardArrowUp
-            TaskPriority.URGENT -> Icons.Default.PriorityHigh
-        },
-        contentDescription = priority.name,
+        imageVector = icon,
+        contentDescription = priority.displayName(),
         tint = color,
         modifier = Modifier.size(24.dp)
     )
@@ -154,4 +145,27 @@ fun getStatusColor(status: TaskStatus): Color {
         TaskStatus.COMPLETED -> StatusCompleted
         TaskStatus.CANCELLED -> StatusCancelled
     }
+}
+
+fun getStatusIcon(status: TaskStatus) = when (status) {
+    TaskStatus.PENDING -> Icons.Default.HourglassEmpty
+    TaskStatus.IN_PROGRESS -> Icons.Default.PlayCircle
+    TaskStatus.COMPLETED -> Icons.Default.CheckCircle
+    TaskStatus.CANCELLED -> Icons.Default.Cancel
+}
+
+fun getPriorityColor(priority: TaskPriority): Color {
+    return when (priority) {
+        TaskPriority.LOW -> PriorityLow
+        TaskPriority.MEDIUM -> PriorityMedium
+        TaskPriority.HIGH -> PriorityHigh
+        TaskPriority.URGENT -> PriorityUrgent
+    }
+}
+
+fun getPriorityIcon(priority: TaskPriority) = when (priority) {
+    TaskPriority.LOW -> Icons.Default.KeyboardArrowDown
+    TaskPriority.MEDIUM -> Icons.Default.Remove
+    TaskPriority.HIGH -> Icons.Default.KeyboardArrowUp
+    TaskPriority.URGENT -> Icons.Default.PriorityHigh
 }

@@ -9,10 +9,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.app.mobile.data.model.TaskStatus
+import com.app.mobile.domain.model.TaskStatus
 import com.app.mobile.ui.components.getStatusColor
+import com.app.mobile.ui.components.getStatusIcon
+import com.app.mobile.ui.components.getPriorityColor
 import com.app.mobile.ui.theme.*
 
+/**
+ * Task Detail Screen - View layer in MVVM
+ * Displays task details based on ViewModel state
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDetailScreen(
@@ -20,19 +26,23 @@ fun TaskDetailScreen(
     onBack: () -> Unit,
     viewModel: TaskViewModel = hiltViewModel()
 ) {
+    // Collect state from ViewModel
     val uiState by viewModel.uiState.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
 
+    // Load task on screen launch
     LaunchedEffect(taskId) {
-        viewModel.loadTask(taskId)
+        viewModel.onEvent(TaskEvent.LoadTask(taskId))
     }
 
+    // Handle navigation on task deletion
     LaunchedEffect(uiState.taskDeleted) {
         if (uiState.taskDeleted) {
             onBack()
         }
     }
 
+    // Delete Confirmation Dialog
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -42,7 +52,7 @@ fun TaskDetailScreen(
                 TextButton(
                     onClick = {
                         showDeleteDialog = false
-                        viewModel.deleteTask(taskId)
+                        viewModel.onEvent(TaskEvent.DeleteTask(taskId))
                     }
                 ) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -77,155 +87,156 @@ fun TaskDetailScreen(
             )
         }
     ) { paddingValues ->
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
+        when {
+            uiState.isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
-        } else if (uiState.task != null) {
-            val task = uiState.task!!
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Title
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.headlineSmall
+            uiState.task != null -> {
+                TaskDetailContent(
+                    task = uiState.task!!,
+                    paddingValues = paddingValues,
+                    onStatusChange = { status ->
+                        viewModel.onEvent(TaskEvent.UpdateTaskStatus(taskId, status))
+                    }
                 )
+            }
+        }
+    }
+}
 
-                // Status
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+@Composable
+private fun TaskDetailContent(
+    task: com.app.mobile.domain.model.Task,
+    paddingValues: PaddingValues,
+    onStatusChange: (TaskStatus) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Title
+        Text(
+            text = task.title,
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        // Status
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = getStatusIcon(task.status),
+                contentDescription = null,
+                tint = getStatusColor(task.status)
+            )
+            Text(
+                text = task.status.displayName(),
+                style = MaterialTheme.typography.bodyLarge,
+                color = getStatusColor(task.status)
+            )
+        }
+
+        // Priority
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                Icons.Default.Flag,
+                contentDescription = null,
+                tint = getPriorityColor(task.priority)
+            )
+            Text(
+                text = "Priority: ${task.priority.displayName()}",
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+
+        // Description
+        if (!task.description.isNullOrBlank()) {
+            HorizontalDivider()
+            Column {
+                Text(
+                    text = "Description",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = task.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Dates
+        HorizontalDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            task.dueDate?.let {
+                DateInfoRow(icon = Icons.Default.Event, label = "Due", value = it)
+            }
+            task.createdAt?.let {
+                DateInfoRow(icon = Icons.Default.Schedule, label = "Created", value = it)
+            }
+            task.completedAt?.let {
+                DateInfoRow(icon = Icons.Default.Done, label = "Completed", value = it)
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Action Buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (task.status != TaskStatus.COMPLETED) {
+                Button(
+                    onClick = { onStatusChange(TaskStatus.COMPLETED) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusCompleted)
                 ) {
-                    Icon(
-                        imageVector = when (task.status) {
-                            TaskStatus.PENDING -> Icons.Default.HourglassEmpty
-                            TaskStatus.IN_PROGRESS -> Icons.Default.PlayCircle
-                            TaskStatus.COMPLETED -> Icons.Default.CheckCircle
-                            TaskStatus.CANCELLED -> Icons.Default.Cancel
-                        },
-                        contentDescription = null,
-                        tint = getStatusColor(task.status)
-                    )
-                    Text(
-                        text = task.status.name.replace("_", " "),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = getStatusColor(task.status)
-                    )
+                    Icon(Icons.Default.Check, contentDescription = null)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Complete")
                 }
-
-                // Priority
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            }
+            if (task.status == TaskStatus.PENDING) {
+                OutlinedButton(
+                    onClick = { onStatusChange(TaskStatus.IN_PROGRESS) },
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        Icons.Default.Flag,
-                        contentDescription = null,
-                        tint = when (task.priority) {
-                            com.app.mobile.data.model.TaskPriority.LOW -> PriorityLow
-                            com.app.mobile.data.model.TaskPriority.MEDIUM -> PriorityMedium
-                            com.app.mobile.data.model.TaskPriority.HIGH -> PriorityHigh
-                            com.app.mobile.data.model.TaskPriority.URGENT -> PriorityUrgent
-                        }
-                    )
-                    Text(
-                        text = "Priority: ${task.priority.name}",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-
-                // Description
-                if (!task.description.isNullOrBlank()) {
-                    Divider()
-                    Column {
-                        Text(
-                            text = "Description",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = task.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Dates
-                Divider()
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (task.dueDate != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.Event, contentDescription = null)
-                            Text("Due: ${task.dueDate}")
-                        }
-                    }
-                    task.createdAt?.let {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null)
-                            Text("Created: $it")
-                        }
-                    }
-                    task.completedAt?.let {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.Done, contentDescription = null)
-                            Text("Completed: $it")
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Status Actions
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (task.status != TaskStatus.COMPLETED) {
-                        Button(
-                            onClick = { viewModel.updateTaskStatus(taskId, TaskStatus.COMPLETED) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = StatusCompleted
-                            )
-                        ) {
-                            Icon(Icons.Default.Check, contentDescription = null)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Complete")
-                        }
-                    }
-                    if (task.status == TaskStatus.PENDING) {
-                        OutlinedButton(
-                            onClick = { viewModel.updateTaskStatus(taskId, TaskStatus.IN_PROGRESS) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Start")
-                        }
-                    }
+                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Start")
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DateInfoRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(icon, contentDescription = null)
+        Text("$label: $value")
     }
 }

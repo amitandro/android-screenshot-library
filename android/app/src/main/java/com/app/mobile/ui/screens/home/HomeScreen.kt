@@ -11,12 +11,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.app.mobile.data.model.Task
-import com.app.mobile.data.model.TaskPriority
-import com.app.mobile.data.model.TaskStatus
+import com.app.mobile.domain.model.Task
+import com.app.mobile.domain.model.TaskStats
+import com.app.mobile.domain.model.TaskStatus
 import com.app.mobile.ui.components.TaskCard
 import com.app.mobile.ui.theme.*
 
+/**
+ * Home Screen - View layer in MVVM
+ * Displays task list and statistics based on ViewModel state
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -25,20 +29,16 @@ fun HomeScreen(
     onLogout: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
+    // Collect state from ViewModel
     val uiState by viewModel.uiState.collectAsState()
     var showMenu by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        viewModel.loadTasks()
-        viewModel.loadStats()
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("My Tasks") },
                 actions = {
-                    IconButton(onClick = { viewModel.loadTasks() }) {
+                    IconButton(onClick = { viewModel.onEvent(HomeEvent.RefreshTasks) }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                     Box {
@@ -76,58 +76,32 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Stats Cards
-            if (uiState.stats != null) {
-                StatsSection(uiState.stats!!)
+            // Stats Section
+            uiState.stats?.let { stats ->
+                StatsSection(stats = stats)
             }
 
-            // Tasks List
-            if (uiState.isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (uiState.tasks.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            "No tasks yet",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            "Tap + to create your first task",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            // Content
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
                     }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.tasks) { task ->
-                        TaskCard(
-                            task = task,
-                            onClick = { onTaskClick(task.id) },
-                            onStatusChange = { newStatus ->
-                                viewModel.updateTaskStatus(task.id, newStatus)
-                            }
-                        )
-                    }
+                uiState.tasks.isEmpty() -> {
+                    EmptyTasksState()
+                }
+                else -> {
+                    TaskList(
+                        tasks = uiState.tasks,
+                        onTaskClick = onTaskClick,
+                        onStatusChange = { taskId, status ->
+                            viewModel.onEvent(HomeEvent.UpdateTaskStatus(taskId, status))
+                        }
+                    )
                 }
             }
         }
@@ -135,7 +109,7 @@ fun HomeScreen(
 }
 
 @Composable
-fun StatsSection(stats: com.app.mobile.data.model.TaskStats) {
+private fun StatsSection(stats: TaskStats) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -164,7 +138,7 @@ fun StatsSection(stats: com.app.mobile.data.model.TaskStats) {
 }
 
 @Composable
-fun StatCard(
+private fun StatCard(
     modifier: Modifier = Modifier,
     title: String,
     count: Int,
@@ -187,6 +161,56 @@ fun StatCard(
                 text = title,
                 style = MaterialTheme.typography.bodySmall,
                 color = color
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyTasksState() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                Icons.Default.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                "No tasks yet",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                "Tap + to create your first task",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaskList(
+    tasks: List<Task>,
+    onTaskClick: (Long) -> Unit,
+    onStatusChange: (Long, TaskStatus) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(tasks, key = { it.id }) { task ->
+            TaskCard(
+                task = task,
+                onClick = { onTaskClick(task.id) },
+                onStatusChange = { newStatus ->
+                    onStatusChange(task.id, newStatus)
+                }
             )
         }
     }

@@ -8,10 +8,11 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.app.mobile.data.api.ApiService
-import com.app.mobile.data.model.AuthRequest
-import com.app.mobile.data.model.AuthResponse
-import com.app.mobile.data.model.RegisterRequest
-import com.app.mobile.data.model.User
+import com.app.mobile.data.model.AuthRequestDto
+import com.app.mobile.data.model.RegisterRequestDto
+import com.app.mobile.domain.model.AuthResult
+import com.app.mobile.domain.model.User
+import com.app.mobile.domain.repository.AuthRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,11 +22,16 @@ import javax.inject.Singleton
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "auth_prefs")
 
+/**
+ * Implementation of AuthRepository
+ * Handles authentication data operations using DataStore and API
+ */
 @Singleton
-class AuthRepository @Inject constructor(
+class AuthRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val apiService: ApiService
-) {
+) : AuthRepository {
+    
     companion object {
         private val TOKEN_KEY = stringPreferencesKey("jwt_token")
         private val USER_ID_KEY = longPreferencesKey("user_id")
@@ -33,38 +39,35 @@ class AuthRepository @Inject constructor(
         private val EMAIL_KEY = stringPreferencesKey("email")
     }
 
-    val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    override val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[TOKEN_KEY] != null
     }
 
-    val token: Flow<String?> = context.dataStore.data.map { prefs ->
+    override val token: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[TOKEN_KEY]
     }
 
-    val userId: Flow<Long?> = context.dataStore.data.map { prefs ->
-        prefs[USER_ID_KEY]
-    }
-
-    suspend fun getToken(): String? {
+    override suspend fun getToken(): String? {
         return context.dataStore.data.first()[TOKEN_KEY]
     }
 
-    suspend fun login(usernameOrEmail: String, password: String): Result<AuthResponse> {
+    override suspend fun login(usernameOrEmail: String, password: String): Result<AuthResult> {
         return try {
-            val response = apiService.login(AuthRequest(usernameOrEmail, password))
+            val response = apiService.login(AuthRequestDto(usernameOrEmail, password))
             if (response.isSuccessful && response.body() != null) {
                 val authResponse = response.body()!!
-                saveAuthData(authResponse)
-                Result.success(authResponse)
+                saveAuthData(authResponse.token, authResponse.userId, authResponse.username, authResponse.email)
+                Result.success(authResponse.toDomain())
             } else {
-                Result.failure(Exception(response.errorBody()?.string() ?: "Login failed"))
+                val errorMessage = response.errorBody()?.string() ?: "Login failed"
+                Result.failure(Exception(errorMessage))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    suspend fun register(
+    override suspend fun register(
         username: String,
         email: String,
         password: String,
@@ -72,28 +75,29 @@ class AuthRepository @Inject constructor(
     ): Result<User> {
         return try {
             val response = apiService.register(
-                RegisterRequest(username, email, password, fullName)
+                RegisterRequestDto(username, email, password, fullName)
             )
             if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
+                Result.success(response.body()!!.toDomain())
             } else {
-                Result.failure(Exception(response.errorBody()?.string() ?: "Registration failed"))
+                val errorMessage = response.errorBody()?.string() ?: "Registration failed"
+                Result.failure(Exception(errorMessage))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    private suspend fun saveAuthData(authResponse: AuthResponse) {
+    private suspend fun saveAuthData(token: String, userId: Long, username: String, email: String) {
         context.dataStore.edit { prefs ->
-            prefs[TOKEN_KEY] = authResponse.token
-            prefs[USER_ID_KEY] = authResponse.userId
-            prefs[USERNAME_KEY] = authResponse.username
-            prefs[EMAIL_KEY] = authResponse.email
+            prefs[TOKEN_KEY] = token
+            prefs[USER_ID_KEY] = userId
+            prefs[USERNAME_KEY] = username
+            prefs[EMAIL_KEY] = email
         }
     }
 
-    suspend fun logout() {
+    override suspend fun logout() {
         context.dataStore.edit { prefs ->
             prefs.clear()
         }

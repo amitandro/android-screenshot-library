@@ -8,8 +8,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.app.mobile.data.model.TaskPriority
+import com.app.mobile.domain.model.TaskPriority
 
+/**
+ * Create Task Screen - View layer in MVVM
+ * Handles task creation form input and displays UI based on ViewModel state
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTaskScreen(
@@ -17,13 +21,16 @@ fun CreateTaskScreen(
     onTaskCreated: () -> Unit,
     viewModel: TaskViewModel = hiltViewModel()
 ) {
+    // Collect state from ViewModel
     val uiState by viewModel.uiState.collectAsState()
 
+    // Local UI state for form inputs
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var selectedPriority by remember { mutableStateOf(TaskPriority.MEDIUM) }
     var priorityExpanded by remember { mutableStateOf(false) }
 
+    // Handle navigation on successful task creation
     LaunchedEffect(uiState.taskCreated) {
         if (uiState.taskCreated) {
             onTaskCreated()
@@ -49,6 +56,7 @@ fun CreateTaskScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Title Field
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -58,6 +66,7 @@ fun CreateTaskScreen(
                 leadingIcon = { Icon(Icons.Default.Title, contentDescription = null) }
             )
 
+            // Description Field
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
@@ -69,12 +78,13 @@ fun CreateTaskScreen(
                 leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) }
             )
 
+            // Priority Dropdown
             ExposedDropdownMenuBox(
                 expanded = priorityExpanded,
                 onExpandedChange = { priorityExpanded = !priorityExpanded }
             ) {
                 OutlinedTextField(
-                    value = selectedPriority.name,
+                    value = selectedPriority.displayName(),
                     onValueChange = {},
                     readOnly = true,
                     label = { Text("Priority") },
@@ -91,7 +101,7 @@ fun CreateTaskScreen(
                 ) {
                     TaskPriority.values().forEach { priority ->
                         DropdownMenuItem(
-                            text = { Text(priority.name) },
+                            text = { Text(priority.displayName()) },
                             onClick = {
                                 selectedPriority = priority
                                 priorityExpanded = false
@@ -101,6 +111,7 @@ fun CreateTaskScreen(
                 }
             }
 
+            // Error Message
             if (uiState.error != null) {
                 Text(
                     text = uiState.error!!,
@@ -111,12 +122,15 @@ fun CreateTaskScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            // Create Button
             Button(
                 onClick = {
-                    viewModel.createTask(
-                        title = title,
-                        description = description.ifBlank { null },
-                        priority = selectedPriority
+                    viewModel.onEvent(
+                        TaskEvent.CreateTask(
+                            title = title,
+                            description = description.ifBlank { null },
+                            priority = selectedPriority
+                        )
                     )
                 },
                 modifier = Modifier

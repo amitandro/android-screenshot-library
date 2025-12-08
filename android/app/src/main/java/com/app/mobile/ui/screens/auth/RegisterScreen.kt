@@ -14,14 +14,20 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
+/**
+ * Register Screen - View layer in MVVM
+ * Handles user registration form input and displays UI based on ViewModel state
+ */
 @Composable
 fun RegisterScreen(
     onNavigateToLogin: () -> Unit,
     onRegisterSuccess: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
+    // Collect state from ViewModel
     val uiState by viewModel.uiState.collectAsState()
 
+    // Local UI state for form inputs
     var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
@@ -29,6 +35,7 @@ fun RegisterScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
+    // Handle navigation on successful registration
     LaunchedEffect(uiState.registerSuccess) {
         if (uiState.registerSuccess) {
             onRegisterSuccess()
@@ -42,6 +49,7 @@ fun RegisterScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // Header
         Text(
             text = "Create Account",
             style = MaterialTheme.typography.headlineLarge,
@@ -58,6 +66,7 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        // Username Field
         OutlinedTextField(
             value = username,
             onValueChange = { username = it },
@@ -69,6 +78,7 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Email Field
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
@@ -81,6 +91,7 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Full Name Field
         OutlinedTextField(
             value = fullName,
             onValueChange = { fullName = it },
@@ -92,6 +103,7 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Password Field
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
@@ -113,6 +125,7 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Confirm Password Field
         OutlinedTextField(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
@@ -125,6 +138,7 @@ fun RegisterScreen(
             isError = confirmPassword.isNotEmpty() && password != confirmPassword
         )
 
+        // Error Message
         if (uiState.error != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -136,9 +150,17 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // Register Button
         Button(
             onClick = {
-                viewModel.register(username, email, password, fullName.ifBlank { null })
+                viewModel.onEvent(
+                    AuthEvent.Register(
+                        username = username,
+                        email = email,
+                        password = password,
+                        fullName = fullName.ifBlank { null }
+                    )
+                )
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,6 +183,7 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Login Link
         TextButton(onClick = onNavigateToLogin) {
             Text("Already have an account? Sign In")
         }

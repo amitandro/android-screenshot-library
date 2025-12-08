@@ -7,33 +7,29 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.app.mobile.ui.navigation.Screen
 import com.app.mobile.ui.screens.auth.LoginScreen
 import com.app.mobile.ui.screens.auth.RegisterScreen
 import com.app.mobile.ui.screens.home.HomeScreen
 import com.app.mobile.ui.screens.task.TaskDetailScreen
 import com.app.mobile.ui.screens.task.CreateTaskScreen
 
-sealed class Screen(val route: String) {
-    object Login : Screen("login")
-    object Register : Screen("register")
-    object Home : Screen("home")
-    object TaskDetail : Screen("task/{taskId}") {
-        fun createRoute(taskId: Long) = "task/$taskId"
-    }
-    object CreateTask : Screen("create_task")
-}
-
+/**
+ * Main composable that sets up navigation for the entire app
+ * Acts as the navigation host and determines start destination based on auth state
+ */
 @Composable
 fun MobileApp(
     viewModel: MainViewModel = hiltViewModel()
 ) {
-    val isLoggedIn by viewModel.isLoggedIn.collectAsState(initial = false)
+    val isLoggedIn by viewModel.isLoggedIn.collectAsState()
     val navController = rememberNavController()
 
     NavHost(
         navController = navController,
         startDestination = if (isLoggedIn) Screen.Home.route else Screen.Login.route
     ) {
+        // Login Screen
         composable(Screen.Login.route) {
             LoginScreen(
                 onNavigateToRegister = {
@@ -46,6 +42,8 @@ fun MobileApp(
                 }
             )
         }
+        
+        // Register Screen
         composable(Screen.Register.route) {
             RegisterScreen(
                 onNavigateToLogin = {
@@ -58,6 +56,8 @@ fun MobileApp(
                 }
             )
         }
+        
+        // Home Screen
         composable(Screen.Home.route) {
             HomeScreen(
                 onTaskClick = { taskId ->
@@ -74,6 +74,8 @@ fun MobileApp(
                 }
             )
         }
+        
+        // Task Detail Screen
         composable(Screen.TaskDetail.route) { backStackEntry ->
             val taskId = backStackEntry.arguments?.getString("taskId")?.toLongOrNull() ?: 0L
             TaskDetailScreen(
@@ -81,6 +83,8 @@ fun MobileApp(
                 onBack = { navController.popBackStack() }
             )
         }
+        
+        // Create Task Screen
         composable(Screen.CreateTask.route) {
             CreateTaskScreen(
                 onBack = { navController.popBackStack() },
